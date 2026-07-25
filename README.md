@@ -39,7 +39,7 @@ POST /api/audit
 Request
 
 {
-  "url": "https://example.com"
+  "url": "[https://page-pulse-blond-nine.vercel.app/]"
 }
 
 Response
