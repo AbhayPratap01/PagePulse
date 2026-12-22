@@ -73,7 +73,7 @@ PagePulse/
 ### Clone Repository
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/AbhayPratap01/PagePulse.git
 cd PagePulse
 ```
 
@@ -143,7 +143,7 @@ POST /api/audit
 
 ## Testing
 
-The backend includes tests for the parsing logic using **Vitest**.
+The backend has unit tests for the HTML parsing and URL validation, using Node's built-in test runner (`node:test`), so no extra dependency is needed.
 
 Run the tests:
 
@@ -154,9 +154,21 @@ npm test
 
 Test coverage includes:
 
-- Happy path (valid HTML)
-- Invalid URL
-- Non-HTML response
+- Parsing a valid page: title, meta description, H1 count, images missing alt text, visible word count
+- Pages with no title or description
+- Empty, malformed and non-http(s) URLs
+- SSRF protection: localhost, private ranges, IPv6 loopback and cloud metadata addresses are rejected
+
+---
+
+## Security
+
+PagePulse fetches URLs on the user's behalf, which makes it a classic target for **server-side request forgery (SSRF)**. The API defends against it in layers:
+
+- Only `http:` and `https:` URLs are accepted.
+- `localhost`, private IPv4/IPv6 ranges, link-local addresses (including the `169.254.169.254` cloud-metadata endpoint) and carrier-grade NAT addresses are rejected.
+- A custom DNS `lookup` on the HTTP agents re-checks the resolved IP. That covers hostnames that resolve to internal addresses (DNS rebinding) and every redirect hop.
+- Each fetch is limited to 5 redirects, a 10 s timeout and a 5 MB response size.
 
 ---
 
