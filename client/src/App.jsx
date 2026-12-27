@@ -1,54 +1,63 @@
 import { useState } from "react";
-import UrlForm from "./components/UrlForm";
-import AuditResult from "./components/AuditResult";
+import AuditReport from "./components/AuditReport";
 import Loader from "./components/Loader";
+import UrlForm from "./components/UrlForm";
 import { auditWebsite } from "./services/api";
 
 function App() {
-    const [result, setResult] = useState(null);
-    const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-    const handleAudit = async (url) => {
-        try {
-            setLoading(true);
+  const handleAudit = async (url) => {
+    setLoading(true);
+    setError("");
+    setResult(null);
 
-            const data = await auditWebsite(url);
+    try {
+      setResult(await auditWebsite(url));
+    } catch (auditError) {
+      setError(auditError.message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-            setResult(data);
-        } catch (error) {
-            alert(error.response?.data?.message || error.message);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    return (
-  <div className="min-h-screen bg-slate-100">
-    <div className="max-w-6xl mx-auto px-6 py-10">
-
-      <div className="text-center mb-10">
-        <h1 className="text-5xl font-bold text-slate-800">
-          PagePulse
-        </h1>
-
-        <p className="mt-3 text-gray-600 text-lg">
-          Audit any website in seconds
+  return (
+    <div className="flex min-h-screen flex-col bg-stone-50 text-stone-900">
+      <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-12 sm:py-16">
+        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">PagePulse</h1>
+        <p className="mb-8 mt-3 text-lg text-stone-600">
+          Check any web page for common SEO and accessibility problems, and see how to fix them.
         </p>
-      </div>
 
-      <UrlForm onAudit={handleAudit} />
+        <UrlForm onAudit={handleAudit} loading={loading} />
 
-      <div className="mt-10">
-        {loading ? <Loader /> : <AuditResult result={result} />}
-      </div>
+        <div className="mt-8" aria-live="polite">
+          {loading && <Loader />}
+          {error && (
+            <p
+              role="alert"
+              className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800"
+            >
+              {error}
+            </p>
+          )}
+          {result && <AuditReport result={result} />}
+        </div>
+      </main>
 
-      <footer className="mt-16 text-center text-sm text-gray-500">
-        Built for Digital Heroes Training Task
+      <footer className="px-5 py-6 text-center text-sm text-stone-600">
+        Built by Abhay Pratap Singh ·{" "}
+        <a
+          href="https://github.com/AbhayPratap01/PagePulse"
+          className="underline hover:text-teal-700"
+        >
+          Source code
+        </a>
       </footer>
-
     </div>
-  </div>
-);
+  );
 }
 
 export default App;

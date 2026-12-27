@@ -1,19 +1,6 @@
-import { analyzeWebsite } from "../services/auditService.js";
-
-export const auditWebsite = async (req, res) => {
-    try {
-        const { url } = req.body;
-
-        const result = await analyzeWebsite(url);
-
-        res.status(200).json(result);
-
-    } catch (error) {
-
-        res.status(400).json({
-            success: false,
-            message: error.message
-        });
-
-    }
-};
+/** Errors go to the shared error handler: Express 5 forwards rejected promises. */
+export function createAuditController(auditPage) {
+  return async (req, res) => {
+    res.json(await auditPage(req.body?.url));
+  };
+}

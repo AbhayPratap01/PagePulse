@@ -1,203 +1,124 @@
 # PagePulse
 
-PagePulse is a full-stack website auditing tool that analyzes any webpage and provides useful SEO and performance-related information such as HTTP status, response time, title, meta description, heading count, image accessibility, and word count.
+[![CI](https://github.com/AbhayPratap01/PagePulse/actions/workflows/ci.yml/badge.svg)](https://github.com/AbhayPratap01/PagePulse/actions/workflows/ci.yml)
 
-## Live Demo
+Enter a web address. PagePulse checks the page for common SEO and accessibility problems and tells you how to fix each one.
 
-- Frontend: https://page-pulse-blond-nine.vercel.app/
-- Backend: https://pagepulse-backend-qfrv.onrender.com/
+**[Try the live demo](https://page-pulse-blond-nine.vercel.app/)**. The server is on a free plan, so the first check can take about a minute.
 
----
 
-## Features
 
-- Website URL auditing
-- HTTP Status detection
-- Response Time measurement
-- Page Title extraction
-- Meta Description extraction
-- H1 tag counting
-- Total Images count
-- Images missing ALT text detection
-- Approximate Word Count
-- Error handling for invalid URLs, timeouts, and non-HTML pages
-- Responsive React UI
+## What it checks
 
----
+| Check | Passes when |
+|---|---|
+| HTTPS | The final page, after redirects, uses HTTPS |
+| Search visibility | No robots meta tag hides the page |
+| Page title | It has 15 to 60 characters |
+| Meta description | It has 50 to 160 characters |
+| Main heading | There is exactly one H1 |
+| Image descriptions | Every image has an `alt` attribute |
+| Mobile viewport | A viewport tag is set |
+| Page language | The `<html>` tag has a `lang` attribute |
 
-## Tech Stack
+The report also shows the HTTP status, response time, word count and image count. The text lengths are common guidelines, not search engine rules.
 
-### Frontend
+## How it works
 
-- React
-- Vite
-- Tailwind CSS
-- Axios
-
-### Backend
-
-- Node.js
-- Express.js
-- Axios
-- Cheerio
-
-### Deployment
-
-- Vercel
-- Render
-
----
-
-## Project Structure
-
-```
-PagePulse/
-│
-├── client/
-│   ├── components/
-│   ├── services/
-│   └── src/
-│
-├── server/
-│   ├── controllers/
-│   ├── routes/
-│   ├── services/
-│   ├── utils/
-│   └── tests/
+```mermaid
+flowchart LR
+    UI[React client] -->|POST /api/audit| API[Express API]
+    API --> F[fetchPage<br/>download safely]
+    F --> P[parsePage<br/>read the facts]
+    P --> C[runChecks<br/>judge the facts]
+    C --> UI
 ```
 
----
+Each step is one file in [`server/services`](server/services). Only `fetchPage` uses the network, so the other two are plain functions that are easy to test. To add a check, add one entry to the list in `runChecks.js`; the client displays it with no changes.
 
-## Setup
+## Security
 
-### Clone Repository
+A server that opens any address a visitor types can be tricked into opening private ones, such as `http://169.254.169.254`, where cloud providers keep credentials. This attack is called server-side request forgery (SSRF). PagePulse defends against it in [`networkPolicy.js`](server/utils/networkPolicy.js):
+
+1. **The typed address** must be `http` or `https`, on a standard port, and not local or private.
+2. **Every redirect** gets the same check, because a public page can redirect to a private one.
+3. **The real IP address** is checked at the moment of connecting, because a public name can point to a private address.
+
+Each download is also limited to 5 redirects, 10 seconds and 5 MB, and each visitor to 15 audits a minute. Pages nested more than 1,000 tags deep are refused, because parsing them could freeze the server.
+
+## Run it
+
+You need Node.js 22.12 or later.
 
 ```bash
 git clone https://github.com/AbhayPratap01/PagePulse.git
 cd PagePulse
+npm run setup
+cp client/.env.example client/.env
 ```
 
-### Backend
+Start the server and the client in two terminals:
 
 ```bash
-cd server
-npm install
-npm start
+npm --prefix server run dev   # http://localhost:5000
+npm --prefix client run dev   # http://localhost:5173
 ```
 
-Runs on:
+Without `client/.env`, the client uses the live server.
 
-```
-http://localhost:5000
-```
+## API
 
-### Frontend
-
-```bash
-cd client
-npm install
-npm run dev
-```
-
-Runs on:
-
-```
-http://localhost:5173
-```
-
----
-
-## API Contract
-
-### Endpoint
-
-```
-POST /api/audit
-```
-
-### Request
-
-```json
-{
-  "url": "https://example.com"
-}
-```
-
-### Successful Response
+`POST /api/audit` with `{ "url": "https://example.com" }` returns:
 
 ```json
 {
   "success": true,
+  "url": "https://example.com",
+  "finalUrl": "https://example.com/",
   "status": 200,
-  "responseTime": 210,
+  "responseTime": 125,
   "title": "Example Domain",
-  "metaDescription": "Example description",
+  "metaDescription": null,
+  "language": "en",
+  "hasViewport": true,
+  "noindex": false,
   "h1Count": 1,
-  "totalImages": 2,
-  "missingAltImages": 1,
-  "wordCount": 17
+  "totalImages": 0,
+  "missingAltImages": 0,
+  "wordCount": 25,
+  "checks": [
+    {
+      "name": "Meta description",
+      "status": "fail",
+      "message": "The page has no meta description.",
+      "fix": "Add a meta description that says what the page offers."
+    }
+  ]
 }
 ```
 
----
+The example shows one of the eight checks. A check's status is `pass`, `warn` or `fail`. Errors return `{ "success": false, "message": "..." }`:
 
-## Testing
+| Status | Meaning |
+|---|---|
+| 400 | The address is missing, invalid or private |
+| 422 | The page could not be audited: not found, too slow, too large, nested too deeply or not HTML |
+| 429 | Too many audits |
 
-The backend has unit tests for the HTML parsing and URL validation, using Node's built-in test runner (`node:test`), so no extra dependency is needed.
-
-Run the tests:
+## Tests
 
 ```bash
-cd server
-npm test
+npm run check   # tests, lint and build
 ```
 
-Test coverage includes:
+There are 26 tests. They cover parsing, every kind of check, the API, the SSRF rules (including disguised addresses such as `http://2130706433`), and real downloads from a local test server: redirects, timeouts and oversized pages. CI runs them on every push.
 
-- Parsing a valid page: title, meta description, H1 count, images missing alt text, visible word count
-- Pages with no title or description
-- Empty, malformed and non-http(s) URLs
-- SSRF protection: localhost, private ranges, IPv6 loopback and cloud metadata addresses are rejected
+## Limits
 
----
+- PagePulse reads the HTML that the server sends. It does not run JavaScript, so pages built in the browser can look almost empty.
+- Some websites block automated requests.
+- Response time is measured once, from the PagePulse server. It is not a performance score.
 
-## Security
+## Background
 
-PagePulse fetches URLs on the user's behalf, which makes it a classic target for **server-side request forgery (SSRF)**. The API defends against it in layers:
-
-- Only `http:` and `https:` URLs are accepted.
-- `localhost`, private IPv4/IPv6 ranges, link-local addresses (including the `169.254.169.254` cloud-metadata endpoint) and carrier-grade NAT addresses are rejected.
-- A custom DNS `lookup` on the HTTP agents re-checks the resolved IP. That covers hostnames that resolve to internal addresses (DNS rebinding) and every redirect hop.
-- Each fetch is limited to 5 redirects, a 10 s timeout and a 5 MB response size.
-
----
-
-## Design Decisions
-
-### 1. Layered Backend Architecture
-
-The backend is divided into routes, controllers, services, and utilities. This separation keeps business logic independent from request handling, making the code easier to maintain and test.
-
-### 2. Axios + Cheerio
-
-Axios is used for fetching webpage content, while Cheerio parses the HTML efficiently on the server. This combination provides a lightweight and reliable way to extract SEO-related information.
-
-### 3. Component-Based React UI
-
-The frontend is built using reusable React components such as `UrlForm`, `ResultCard`, and `AuditResult`. This improves readability, reduces code duplication, and makes future enhancements easier.
-
----
-
-## Future Improvements
-
-- Lighthouse integration
-- Performance scoring
-- Accessibility scoring
-- Export reports as PDF
-- Historical audit tracking
-
----
-
-## Built For
-
-Built for **Digital Heroes Training Task**.
+I built the first version in July 2026 as a training task for Digital Heroes. In December 2026, I extended it with an AI coding assistant, which wrote most of the checks, tests and interface changes in that update.

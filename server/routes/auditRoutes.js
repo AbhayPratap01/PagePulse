@@ -1,8 +1,20 @@
 import express from "express";
-import { auditWebsite } from "../controllers/auditController.js";
+import { rateLimit } from "express-rate-limit";
+import { createAuditController } from "../controllers/auditController.js";
 
-const router = express.Router();
+export function createAuditRoutes(auditPage) {
+  const router = express.Router();
 
-router.post("/audit", auditWebsite);
+  // Each audit makes our server send a request, so nobody may use it to flood a website.
+  const limiter = rateLimit({
+    windowMs: 60_000,
+    limit: 15,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message: "Too many audits. Try again in a minute." },
+  });
 
-export default router;
+  router.post("/audit", limiter, createAuditController(auditPage));
+
+  return router;
+}
