@@ -122,3 +122,7 @@ There are 26 tests. They cover parsing, every kind of check, the API, the SSRF r
 ## Background
 
 I built the first version in July 2026 as a training task for Digital Heroes. In December 2026, I extended it with an AI coding assistant, which wrote most of the checks, tests and interface changes in that update.
+
+## License
+
+[MIT](LICENSE)
