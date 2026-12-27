@@ -6,7 +6,7 @@ Enter a web address. PagePulse checks the page for common SEO and accessibility 
 
 **[Try the live demo](https://page-pulse-blond-nine.vercel.app/)**. The server is on a free plan, so the first check can take about a minute.
 
-
+![PagePulse report for react.dev](docs/report.png)
 
 ## What it checks
 
